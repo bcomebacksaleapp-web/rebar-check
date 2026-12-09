@@ -221,11 +221,24 @@
     <p id="syncState" class="syncstate"></p>
     <p id="syncInfo" class="note"></p>
     <p id="syncError" class="qc bad"></p>
+    <div id="cfgBox" hidden>
+      <label>วาง Firebase config ตรงนี้
+        <textarea id="cfgText" rows="7" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder='const firebaseConfig = {
+  apiKey: "...",
+  authDomain: "...",
+  projectId: "...",
+  appId: "..."
+};'></textarea>
+      </label>
+      <p class="note">Firebase Console → ⚙ Project settings → General → Your apps → Config · ต้องใส่ทั้ง PC และ iPhone · ห้ามวางไฟล์ service account</p>
+      <div class="syncbtns"><button type="button" class="primary" id="cfgSave">บันทึก config</button></div>
+    </div>
     <div class="syncbtns">
       <button type="button" class="primary" id="syncLogin">ล็อกอินด้วย Google</button>
       <button type="button" class="primary" id="syncAll">ส่งข้อมูลทั้งหมดขึ้น cloud ตอนนี้</button>
       <button type="button" class="ghost" id="syncCheck">ดูรายการที่สำรองบน cloud</button>
       <button type="button" class="ghost" id="syncLogout">ออกจากระบบ</button>
+      <button type="button" class="ghost" id="cfgClear" hidden>ลบ config ในเครื่องนี้</button>
     </div>
     <ul id="syncList" class="synclist"></ul>
     <p class="note">บน cloud เก็บรูปย่อ (ด้านยาว 1600px) รูปเต็มอยู่ในเครื่องที่ถ่าย · ไฟล์โมเดล 3D ไม่ซิงก์</p>

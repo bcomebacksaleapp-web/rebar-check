@@ -732,10 +732,25 @@ async function showSync() {
   $('#syncInfo').textContent = `บัญชี: ${st.email || '-'} · ติดต่อ cloud ล่าสุด: ${st.lastOk ? fmtTime(st.lastOk) : 'ยังไม่เคยสำเร็จ'} · บันทึกในเครื่อง: ${(await dbAll('records')).length}`;
   $('#syncError').textContent = st.error || '';
   $('#syncLogin').hidden = st.status === 'off' || !!st.email;
+  $('#cfgBox').hidden = st.status !== 'off';
+  $('#cfgClear').hidden = !!firebaseConfig || !savedConfig();
   ['#syncLogout', '#syncAll', '#syncCheck'].forEach(id => $(id).hidden = !st.email);
 }
+// config ที่ผู้ใช้วางในแอป (เก็บเฉพาะเครื่องนี้) — ถ้ามีใน firebase-config.js จะใช้ของไฟล์ก่อน
+const savedConfig = () => { try { return JSON.parse(localStorage.getItem('rc-fbconfig')); } catch { return null; } };
+function parseConfig(text) {   // อ่านค่าด้วย regex ไม่รันโค้ดที่วางมา
+  if (/private_key|service_account/.test(text)) throw new Error('นี่คือไฟล์ Service account (ความลับ) ห้ามใช้ — ให้คัดลอก Web app config แทน และลบ key นั้นถ้าเคยส่งต่อ');
+  const out = {};
+  for (const k of ['apiKey', 'authDomain', 'projectId', 'storageBucket', 'messagingSenderId', 'appId']) {
+    const m = text.match(new RegExp(`["']?\\b${k}["']?\\s*:\\s*["']([^"'\\s]+)["']`)); if (m) out[k] = m[1];
+  }
+  const miss = ['apiKey', 'projectId', 'appId'].filter(k => !out[k]);
+  if (miss.length) throw new Error('config ไม่ครบ ขาด: ' + miss.join(', '));
+  out.authDomain ||= `${out.projectId}.firebaseapp.com`;
+  return out;
+}
 const sync = createSync({
-  config: firebaseConfig,
+  config: firebaseConfig || savedConfig(),
   loadSdk: async () => { for (const f of ['firebase-app-compat.js', 'firebase-auth-compat.js', 'firebase-firestore-compat.js']) await addScript(SDK + f); return window.firebase; },
   store: { all: () => dbAll('records'), put: r => dbPut('records', r), del: id => dbDel('records', id) },
   kv: {
@@ -749,6 +764,16 @@ const sync = createSync({
 });
 $('#btnSync').onclick = () => { showSync(); $('#syncList').innerHTML = ''; $('#dlgSync').showModal(); };
 $('#syncLogin').onclick = () => sync.login();
+$('#cfgSave').onclick = () => {
+  try {
+    localStorage.setItem('rc-fbconfig', JSON.stringify(parseConfig($('#cfgText').value)));
+    location.reload();
+  } catch (e) { $('#syncError').textContent = e.message; }
+};
+$('#cfgClear').onclick = () => {
+  if (!confirm('ลบ config ในเครื่องนี้? (บันทึกและรูปในเครื่องยังอยู่)')) return;
+  localStorage.removeItem('rc-fbconfig'); location.reload();
+};
 $('#syncLogout').onclick = () => sync.logout();
 $('#syncAll').onclick = async () => { const r = await sync.push({ force: true }); toast(r.failed.length ? `ส่งไม่สำเร็จ ${r.failed.length} รายการ` : `ส่งขึ้น cloud แล้ว ${r.sent} รายการ`); };
 $('#syncCheck').onclick = async () => {
