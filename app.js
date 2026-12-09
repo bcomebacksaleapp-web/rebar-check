@@ -14,6 +14,7 @@ const QS = new URLSearchParams(location.search);
 const KINDS = {
   rebar: { label: 'เหล็กเสริม · ระยะห่าง', rule: 'tol', tol: 10 },
   cover: { label: 'ระยะหุ้มเหล็ก (cover)', rule: 'min', tol: 0 },
+  photo: { label: 'ถ่ายภาพประกอบ (ไม่มีค่าวัด)', rule: 'tol', tol: 0, photo: true },
   dowel: { label: 'Dowel หัวเสาเข็ม · ความยาวฝังในฐานราก', rule: 'min', tol: 0 },
   wallclear: { label: 'ผนัง · เคลียร์ใน / เคลียร์นอก', rule: 'tol', tol: 10, dual: true },
   slabclear: { label: 'พื้น · เคลียร์ใน / เคลียร์นอก', rule: 'tol', tol: 10, dual: true },
@@ -56,7 +57,7 @@ function judge(r) {
     const ok = (m, sp) => r.rule === 'min' ? m >= sp : Math.abs(m - sp) <= r.tol;
     return ok(r.clearIn, r.spec) && ok(r.clearOut, r.spec2) ? 'pass' : 'fail';
   }
-  if (r.measured == null || r.measured === '') return 'pending';
+  if (KINDS[r.kind]?.photo || r.measured == null || r.measured === '') return 'pending';
   const d = r.measured - r.spec;
   return (r.rule === 'min' ? d >= 0 : Math.abs(d) <= r.tol) ? 'pass' : 'fail';
 }
@@ -67,7 +68,7 @@ const toU = mm => (mm == null || mm === '') ? mm : (unitM() ? +(mm / 1000).toFix
 const fmtU = mm => (mm == null || mm === '') ? '' : (unitM() ? (mm / 1000).toFixed(2) : String(mm));   // 0.xx ม.
 const fromU = v => (v === '' || v == null) ? null : (unitM() ? +(+v * 1000).toFixed(2) : +v);
 const hasMeas = r => KINDS[r.kind].dual ? (r.clearIn != null || r.clearOut != null) : (r.measured != null && r.measured !== '');
-const ruleText = r => KINDS[r.kind].dual
+const ruleText = r => KINDS[r.kind].photo ? 'ภาพถ่าย' : KINDS[r.kind].dual
   ? `ใน ${r.rule === 'min' ? '≥ ' : ''}${fmtU(r.spec)} · นอก ${r.rule === 'min' ? '≥ ' : ''}${fmtU(r.spec2)}${r.rule === 'min' ? '' : ' ± ' + fmtU(r.tol)} ${U()}`
   : `${r.rule === 'min' ? '≥ ' + fmtU(r.spec) : fmtU(r.spec) + ' ± ' + fmtU(r.tol)} ${U()}`;
 const measText = r => KINDS[r.kind].dual
@@ -346,15 +347,17 @@ async function renderList() {
   $('#recs').innerHTML = recs.map(r => {
     const j = judge(r), img = r.shots.tape || r.shots.wide;
     return `<li data-id="${r.id}"><img alt="" src="${img ? mkUrl(img.blob) : ''}"><div class="main"><div class="t">${esc(r.label)}</div>${r.element ? `<div class="m">☑ ${esc(ELEMENTS[r.element]?.label)} · ${esc(ELEMENTS[r.element]?.items.find(i => i.id === r.checkId)?.t || '')}</div>` : ''}<div class="m">${esc(KINDS[r.kind].label)} · ${ruleText(r)}</div><div class="m">${hasMeas(r) ? 'วัดได้ ' + measText(r) + ' · ' : ''}${fmtTime(r.createdAt)}</div></div>
-      <span class="chip ${blur(r) && j === 'pending' ? 'blur' : j}">${{ pass: 'ผ่าน', fail: 'ไม่ผ่าน', pending: blur(r) ? 'ไม่คม' : 'รอวัด' }[j]}</span></li>`;
+      <span class="chip ${blur(r) && j === 'pending' ? 'blur' : j}">${{ pass: 'ผ่าน', fail: 'ไม่ผ่าน', pending: blur(r) ? 'ไม่คม' : 'รอวัด' }[j] && (KINDS[r.kind].photo && !blur(r) ? 'มีรูป' : { pass: 'ผ่าน', fail: 'ไม่ผ่าน', pending: blur(r) ? 'ไม่คม' : 'รอวัด' }[j])}</span></li>`;
   }).join('');
   $$('#recs li').forEach(li => li.onclick = async () => openReview((await dbAll('records')).find(r => r.id === li.dataset.id), false));
+  await renderCheck();
 }
 
 /* ----- บันทึกใหม่ ----- */
 $('#iKind').innerHTML = Object.entries(KINDS).map(([k, v]) => `<option value="${k}">${v.label}</option>`).join('');
 const applyKind = () => { const k = KINDS[$('#iKind').value];
-  $('#lSpec2').hidden = !k.dual; $('#iSpec2').required = !!k.dual; $('#tSpec').textContent = k.dual ? 'ค่าออกแบบ เคลียร์ใน' : 'ค่าออกแบบ'; $('#iRule').value = k.rule; $('#iTol').value = fmtU(k.tol); };
+  $('#lSpec2').hidden = !k.dual; $('#iSpec2').required = !!k.dual; $('#tSpec').textContent = k.dual ? 'ค่าออกแบบ เคลียร์ใน' : 'ค่าออกแบบ'; $('#iRule').value = k.rule; $('#iTol').value = fmtU(k.tol);
+  $('#fInfo .grid3').hidden = !!k.photo; $('#iSpec').required = !k.photo; };
 $('#iKind').addEventListener('change', applyKind); applyKind();
 $('#iElem').insertAdjacentHTML('beforeend', Object.entries(ELEMENTS).map(([k, v]) => `<option value="${k}">${v.label}</option>`).join(''));
 $('#iElem').addEventListener('change', () => {
@@ -363,20 +366,24 @@ $('#iElem').addEventListener('change', () => {
 });
 function fillItem() {
   const e = ELEMENTS[$('#iElem').value], it = e && e.items.find(i => i.id === $('#iItem').value); if (!it) return;
-  if (it.kind) { $('#iKind').value = it.kind; applyKind(); }
+  $('#iKind').value = it.kind || 'photo'; applyKind();
   $('#iLabel').placeholder = `${e.label} — รหัสจุด เช่น ${e.label} C12 ชั้น 2`;
 }
 $('#iItem').addEventListener('change', fillItem);
 $('#btnNew').onclick = () => { $('#dlgInfo').showModal(); };
 $('#iCancel').onclick = () => $('#dlgInfo').close();
-$('#fInfo').addEventListener('submit', e => {
-  const rec = { id: uid(), createdAt: Date.now(), job: S.job, inspector: S.inspector, kind: $('#iKind').value, label: $('#iLabel').value.trim(),
-    spec: fromU($('#iSpec').value), spec2: KINDS[$('#iKind').value].dual ? fromU($('#iSpec2').value) : null, rule: $('#iRule').value, tol: fromU($('#iTol').value) || 0, measured: null, note: '', shots: {}, gps: null,
-    element: $('#iElem').value || null, checkId: $('#iElem').value ? $('#iItem').value : null,
-    model: { ref: null, pos: null }, device: navigator.userAgent };
+function makeRecord(o) {
+  const rec = { id: uid(), createdAt: Date.now(), job: S.job, inspector: S.inspector, measured: null, note: '', shots: {}, gps: null,
+    member: o.element ? o.label : null, model: { ref: null, pos: null }, device: navigator.userAgent, ...o };
   navigator.geolocation?.getCurrentPosition(p => { rec.gps = { lat: p.coords.latitude, lng: p.coords.longitude, acc: p.coords.accuracy }; }, () => {}, { timeout: 5000, maximumAge: 60000 });
+  return rec;
+}
+$('#fInfo').addEventListener('submit', e => {
+  const rec = makeRecord({ kind: $('#iKind').value, label: $('#iLabel').value.trim(),
+    spec: fromU($('#iSpec').value), spec2: KINDS[$('#iKind').value].dual ? fromU($('#iSpec2').value) : null, rule: $('#iRule').value, tol: fromU($('#iTol').value) || 0,
+    element: $('#iElem').value || null, checkId: $('#iElem').value ? $('#iItem').value : null });
   $('#iLabel').value = '';
-  setTimeout(() => openCamera(rec, ['wide', 'tape'], true), 50);
+  setTimeout(() => openCamera(rec, needSteps(rec), true), 50);
 });
 
 /* ----- ตรวจทาน / แก้ไข ----- */
@@ -401,11 +408,12 @@ function openReview(rec, isNew) {
   $('#rvTitle').textContent = rec.label;
   $('#rvMeta').textContent = `${KINDS[rec.kind].label} · เกณฑ์ ${ruleText(rec)} · ${fmtTime(rec.createdAt)}`;
   for (const [step, id] of [['wide', 'Wide'], ['tape', 'Tape']]) {
-    const s = rec.shots[step]; $('#img' + id).src = s ? mkUrl(s.blob) : $('#img' + id).src;
+    const s = rec.shots[step]; $('#img' + id).src = s ? mkUrl(s.blob) : NOIMG;
+    $('#img' + id).closest('figure').hidden = !s && !needSteps(rec).includes(step);
     const [t, c] = qcText(step, s); const q = $('#qc' + id); q.textContent = t; q.className = 'qc ' + c;
   }
   $('#rMeasured').value = fmtU(rec.measured);
-  const dual = !!KINDS[rec.kind].dual; $('#lMeasured').hidden = dual; $('#dualBox').hidden = !dual;
+  const dual = !!KINDS[rec.kind].dual; const photo = !!KINDS[rec.kind].photo; $('#lMeasured').hidden = dual || photo; $('#dualBox').hidden = !dual; $('#fReview .result').hidden = photo;
   $('#rIn').value = fmtU(rec.clearIn); $('#rOut').value = fmtU(rec.clearOut); $('#rNote').value = rec.note || '';
   $('#rDelete').hidden = isNew; $('#rShare').hidden = false; updResult();
   if (!$('#dlgReview').open) $('#dlgReview').showModal();
@@ -418,7 +426,9 @@ function updResult() {
 $$('[data-retake]').forEach(b => b.onclick = () => { $('#dlgReview').close(); openCamera(cur, [b.dataset.retake], curNew); });
 $('#fReview').addEventListener('submit', async () => {
   const m = $('#rMeasured').value; applyMeas(cur); cur.note = $('#rNote').value;
-  await saveRecord(cur); toast('บันทึกแล้ว'); renderList();
+  await saveRecord(cur); await renderList();
+  const piece = cur.element && ELEMENTS[cur.element] ? checkMember(await dbAll('records'), cur.element, memberOf(cur)) : null;
+  toast(piece && piece.missing ? `บันทึกแล้ว · ⚠️ ${piece.code} ยังขาดรูป ${piece.missing} รายการ (ดูแท็บเช็กลิสต์)` : 'บันทึกแล้ว', piece && piece.missing ? 4500 : 2600);
 });
 $('#dlgReview').addEventListener('cancel', () => { if (curNew) { /* ยังไม่บันทึก: ถือว่ายกเลิก */ } });
 $('#rDelete').onclick = async () => {
@@ -464,7 +474,7 @@ $('#btnReport').onclick = async () => {
   const urls = [];
   const imgs = async r => { let h = ''; for (const st of ['wide', 'tape']) { const b = await stamped(r, st); if (b) { const u = URL.createObjectURL(b); urls.push(u); h += `<img src="${u}" alt="">`; } } return h; };
   let html = `<h2>${esc(S.job || 'รายงานตรวจ')} — ผู้ตรวจ ${esc(S.inspector)}</h2>`;
-  for (const r of recs) html += `<div class="pr"><h3>${esc(r.label)} · ${esc(KINDS[r.kind].label)} · เกณฑ์ ${ruleText(r)} · วัดได้ ${hasMeas(r) ? measText(r) : '-'} · ${{ pass: 'ผ่าน', fail: 'ไม่ผ่าน', pending: 'รอวัด' }[judge(r)]}</h3>${await imgs(r)}</div>`;
+  for (const r of recs) html += `<div class="pr"><h3>${esc(r.label)} · ${esc(KINDS[r.kind].label)} · เกณฑ์ ${ruleText(r)} · วัดได้ ${hasMeas(r) ? measText(r) : '-'} · ${resultText(r)}</h3>${await imgs(r)}</div>`;
   $('#print').innerHTML = html; await new Promise(r => setTimeout(r, 300)); print();
   setTimeout(() => urls.forEach(URL.revokeObjectURL), 20000);
 };
@@ -483,7 +493,7 @@ $('#fSet').addEventListener('submit', () => {
 /* ================= แท็บ + โมเดล 3D ================= */
 $$('.tabs button').forEach(b => b.onclick = () => {
   $$('.tabs button').forEach(x => x.classList.toggle('on', x === b));
-  $('#v-list').hidden = b.dataset.v !== 'list'; $('#v-model').hidden = b.dataset.v !== 'model';
+  ['list', 'check', 'model'].forEach(v => $('#v-' + v).hidden = b.dataset.v !== v);
   $('#btnNew').hidden = b.dataset.v !== 'list';
   if (b.dataset.v === 'model') initViewer();
 });
@@ -615,6 +625,82 @@ $('#scanFile').addEventListener('change', async e => {
   const f = e.target.files[0]; e.target.value = ''; if (!f) return;
   const v = await initViewer(); if (!v) return;
   if (await v.loadFile(f, f.name, v.scan, 'สแกน LiDAR')) { await dbPut('models', { id: 'scan', kind: 'scan', name: f.name, blob: f, at: Date.now() }); $('#modelNote').textContent = 'ใช้ “จัดตำแหน่งสแกน” ให้ซ้อนกับแบบ แล้วปักหมุดบันทึกตรวจ'; }
+});
+
+/* ================= เช็กลิสต์รูปก่อนเทคอนกรีต ================= */
+const NOIMG = 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==';
+const itemOf = (element, checkId) => ELEMENTS[element]?.items.find(i => i.id === checkId);
+const needSteps = r => itemOf(r.element, r.checkId)?.shots === 'wide' ? ['wide'] : ['wide', 'tape'];
+const hasPhotos = r => needSteps(r).every(s => r.shots[s]);
+const memberOf = r => (r.member || r.label || '').trim();
+const resultText = r => ({ pass: 'ผ่าน', fail: 'ไม่ผ่าน', pending: KINDS[r.kind].photo ? 'มีรูป' : 'รอวัด' }[judge(r)]);
+const openCards = new Set();
+const manualMembers = () => { try { return JSON.parse(localStorage.getItem('rc-members')) || []; } catch { return []; } };
+const saveMembers = m => { try { localStorage.setItem('rc-members', JSON.stringify(m)); } catch {} };
+
+function checkMember(recs, element, code) {
+  const mine = recs.filter(r => r.element === element && memberOf(r) === code).sort((a, b) => b.createdAt - a.createdAt);
+  const items = ELEMENTS[element].items.map(it => ({ it, rec: mine.find(r => r.checkId === it.id && hasPhotos(r)) }));
+  return {
+    element, code, items, hasRecords: mine.length > 0,
+    missing: items.filter(x => !x.rec).length,
+    failed: items.filter(x => x.rec && judge(x.rec) === 'fail').length,
+    waiting: items.filter(x => x.rec && !KINDS[x.rec.kind].photo && judge(x.rec) === 'pending').length,
+  };
+}
+function allMembers(recs) {
+  const map = new Map();
+  for (const m of manualMembers()) map.set(m.element + '|' + m.code, m);
+  for (const r of recs) if (ELEMENTS[r.element]) map.set(r.element + '|' + memberOf(r), { element: r.element, code: memberOf(r) });
+  return [...map.values()].filter(m => ELEMENTS[m.element]).map(m => checkMember(recs, m.element, m.code));
+}
+async function renderCheck() {
+  const recs = await dbAll('records');
+  const list = allMembers(recs).sort((a, b) => b.missing - a.missing || a.code.localeCompare(b.code, 'th'));
+  const total = list.reduce((n, m) => n + m.missing, 0);
+  const badge = $('#checkBadge'); badge.hidden = !total; badge.textContent = total;
+  $('#memberList').innerHTML = [...new Set(list.map(m => m.code))].map(c => `<option value="${esc(c)}">`).join('');
+  $('#checkEmpty').hidden = list.length > 0;
+  $('#checkList').innerHTML = list.map(m => {
+    const key = m.element + '|' + m.code, n = m.items.length;
+    const [cls, msg] = m.missing ? ['warn', `⚠️ ขาดรูป ${m.missing} รายการ — ถ่ายเพิ่มก่อนเสนอเทคอนกรีต`]
+      : m.failed ? ['bad', `❌ รูปครบ แต่มี ${m.failed} รายการไม่ผ่าน`]
+      : m.waiting ? ['warn', `📝 รูปครบ · รอกรอกค่าวัด ${m.waiting} รายการ`]
+      : ['ok', '✅ รูปครบทุกรายการ'];
+    return `<details class="member" data-key="${esc(key)}" ${openCards.has(key) ? 'open' : ''}>
+      <summary><b>${esc(ELEMENTS[m.element].label)} · ${esc(m.code)}</b><span>${n - m.missing}/${n}</span><em class="${cls}">${msg}</em></summary>
+      <ul>${m.items.map(({ it, rec }) => `<li class="${rec ? '' : 'miss'}">
+        <i>${!rec ? '⚠️' : judge(rec) === 'fail' ? '❌' : '✅'}</i><span>${esc(it.t)}${rec ? ` <small>${resultText(rec)}</small>` : ''}</span>
+        ${rec ? `<button class="ghost" data-view="${rec.id}">ดู</button>` : `<button class="primary" data-shoot="${it.id}">📷 ถ่ายเพิ่ม</button>`}</li>`).join('')}</ul>
+      ${m.hasRecords ? '' : '<button class="link" data-remove>ลบชิ้นงานนี้ออกจากรายการ</button>'}
+    </details>`;
+  }).join('');
+  $$('#checkList details').forEach(d => d.addEventListener('toggle', () => d.open ? openCards.add(d.dataset.key) : openCards.delete(d.dataset.key)));
+}
+$('#checkList').addEventListener('click', async e => {
+  const b = e.target.closest('button'); if (!b) return;
+  const [element, ...rest] = b.closest('details').dataset.key.split('|'), code = rest.join('|');
+  if (b.dataset.view) openReview((await dbAll('records')).find(r => r.id === b.dataset.view), false);
+  else if (b.dataset.shoot) shootItem(element, b.dataset.shoot, code);
+  else if ('remove' in b.dataset) { saveMembers(manualMembers().filter(m => !(m.element === element && m.code === code))); renderCheck(); }
+});
+function shootItem(element, checkId, code) {
+  const it = itemOf(element, checkId);
+  if (!it.kind) {   // ภาพอย่างเดียว ไม่ต้องกรอกค่าออกแบบ → เปิดกล้องทันที
+    const rec = makeRecord({ kind: 'photo', label: code, element, checkId, spec: null, spec2: null, rule: 'tol', tol: 0 });
+    openCamera(rec, needSteps(rec), true); return;
+  }
+  $('#iElem').value = element; $('#iElem').dispatchEvent(new Event('change'));
+  $('#iItem').value = checkId; fillItem();
+  $('#iLabel').value = code; $('#iSpec').value = ''; $('#iSpec2').value = '';
+  $('#dlgInfo').showModal();
+}
+$('#mElem').innerHTML = Object.entries(ELEMENTS).map(([k, v]) => `<option value="${k}">${v.label}</option>`).join('');
+$('#fMember').addEventListener('submit', e => {
+  e.preventDefault();
+  const element = $('#mElem').value, code = $('#mCode').value.trim(); if (!code) return;
+  const m = manualMembers(); if (!m.some(x => x.element === element && x.code === code)) saveMembers([...m, { element, code }]);
+  openCards.add(element + '|' + code); $('#mCode').value = ''; renderCheck();
 });
 
 /* ================= ซิงก์ cloud ================= */

@@ -42,6 +42,19 @@
     <button id="btnNew" class="fab">＋ บันทึกใหม่</button>
   </section>
 
+  <!-- เช็กลิสต์ -->
+  <section id="v-check" class="view" hidden>
+    <header class="top"><div><h1>เช็กลิสต์รูปถ่าย</h1><p class="sub">ก่อนอนุมัติเทคอนกรีต · ✅ มีรูป ⚠️ ยังขาด</p></div></header>
+    <form id="fMember" class="addmember">
+      <select id="mElem" aria-label="ชนิดโครงสร้าง"></select>
+      <input id="mCode" placeholder="รหัสชิ้นงาน เช่น F1" aria-label="รหัสชิ้นงาน">
+      <button type="submit" class="primary">＋</button>
+    </form>
+    <div id="checkList"></div>
+    <p id="checkEmpty" class="empty">ยังไม่มีชิ้นงาน<br>เลือกชนิดโครงสร้าง ใส่รหัส แล้วกด ＋</p>
+    <p class="note">รายการตรวจเป็นร่างตั้งต้น “รูปครบ” ไม่ใช่การอนุมัติ — วิศวกรเป็นผู้อนุมัติเทคอนกรีต</p>
+  </section>
+
   <!-- โมเดล 3D -->
   <section id="v-model" class="view" hidden>
     <header class="top"><div><h1>โมเดล 3D</h1><p class="sub">แนบ SketchUp แล้วเทียบกับหน้างาน</p></div></header>
@@ -89,6 +102,7 @@
 
 <nav class="tabs">
   <button data-v="list" class="on">บันทึก</button>
+  <button data-v="check">เช็กลิสต์ <span id="checkBadge" class="badge" hidden></span></button>
   <button data-v="model">โมเดล 3D</button>
 </nav>
 
@@ -106,7 +120,7 @@
       <select id="iKind"></select>
     </label>
     <label>ตำแหน่ง / รหัสจุด
-      <input id="iLabel" required placeholder="เช่น ผนัง W3 ชั้น 2 แกน A-3">
+      <input id="iLabel" list="memberList" required placeholder="เช่น ผนัง W3 ชั้น 2 แกน A-3">
     </label>
     <label id="lSpec2" hidden>ค่าออกแบบ เคลียร์นอก (<span class="u">ม.</span>)<input id="iSpec2" type="number" inputmode="decimal" step="0.01"></label>
     <div class="grid3">
@@ -219,6 +233,7 @@
   </form>
 </dialog>
 
+<datalist id="memberList"></datalist>
 <div id="toast" hidden></div>
 <div id="print" hidden></div>
 

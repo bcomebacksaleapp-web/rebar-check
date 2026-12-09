@@ -1,6 +1,7 @@
 // ซิงก์บันทึกตรวจ PC ↔ iPhone ผ่าน Firestore (แผนฟรี Spark)
-// users/{uid}/records/{id}        ข้อมูลบันทึก (ไม่มีรูป)
-// users/{uid}/photos/{id}_{step}  รูปย่อ base64 (< 1 MiB ต่อเอกสาร)
+// ทุกอย่างอยู่ใต้ rebarCheck/ ของแอปนี้เท่านั้น ไม่ปนกับข้อมูลแอปอื่นในโปรเจกต์ Firebase เดียวกัน
+// rebarCheck/{uid}/records/{id}        ข้อมูลบันทึก (ไม่มีรูป)
+// rebarCheck/{uid}/photos/{id}_{step}  รูปย่อ base64 (< 1 MiB ต่อเอกสาร)
 // ไม่ผูกกับ DOM เพื่อทดสอบด้วย Firestore จำลองได้
 
 const STEPS = ['wide', 'tape'];
@@ -135,7 +136,7 @@ export function createSync({ config, loadSdk, store, kv, toDataURL, fromDataURL,
     ready = false; root = null;
     if (!user) { set({ status: 'signedout', email: null }); return; }
     if (kv.get('uid', null) !== user.uid) { kv.set('uploaded', {}); kv.set('pushed', {}); kv.set('uid', user.uid); }
-    root = fb.firestore().collection('users').doc(user.uid);
+    root = fb.firestore().collection('rebarCheck').doc(user.uid);
     set({ status: 'busy', email: user.email, error: null });
     await listen();                 // รับของ cloud ให้เสร็จก่อน
     ready = true;
