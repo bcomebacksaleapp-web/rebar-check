@@ -30,7 +30,7 @@
         <h1>ตรวจเหล็ก · ความหนา</h1>
         <p id="jobName" class="sub"></p>
       </div>
-      <button id="btnSettings" class="icon" aria-label="ตั้งค่า">⚙</button>
+      <div class="topbtns"><button id="btnSync" class="syncbtn">ซิงก์</button><button id="btnSettings" class="icon" aria-label="ตั้งค่า">⚙</button></div>
     </header>
     <div id="summary" class="summary"></div>
     <ul id="recs" class="recs"></ul>
@@ -198,6 +198,24 @@
     <label class="check"><input id="sGate" type="checkbox"> ล็อกชัตเตอร์เมื่อภาพตลับเมตรไม่คม</label>
     <label class="check"><input id="sStamp" type="checkbox"> ประทับข้อมูลลงภาพที่แชร์</label>
     <div class="btns"><button type="submit" class="primary">เสร็จ</button></div>
+  </form>
+</dialog>
+
+<dialog id="dlgSync" class="sheet">
+  <form method="dialog">
+    <h2>ซิงก์ PC ↔ iPhone</h2>
+    <p id="syncState" class="syncstate"></p>
+    <p id="syncInfo" class="note"></p>
+    <p id="syncError" class="qc bad"></p>
+    <div class="syncbtns">
+      <button type="button" class="primary" id="syncLogin">ล็อกอินด้วย Google</button>
+      <button type="button" class="primary" id="syncAll">ส่งข้อมูลทั้งหมดขึ้น cloud ตอนนี้</button>
+      <button type="button" class="ghost" id="syncCheck">ดูรายการที่สำรองบน cloud</button>
+      <button type="button" class="ghost" id="syncLogout">ออกจากระบบ</button>
+    </div>
+    <ul id="syncList" class="synclist"></ul>
+    <p class="note">บน cloud เก็บรูปย่อ (ด้านยาว 1600px) รูปเต็มอยู่ในเครื่องที่ถ่าย · ไฟล์โมเดล 3D ไม่ซิงก์</p>
+    <div class="btns"><button type="submit" class="ghost">ปิด</button></div>
   </form>
 </dialog>
 

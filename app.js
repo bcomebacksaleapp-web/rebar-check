@@ -7,6 +7,8 @@ const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 import { ELEMENTS } from './checklists.js';
+import { firebaseConfig } from './firebase-config.js';
+import { createSync } from './sync.js';
 const QS = new URLSearchParams(location.search);
 
 const KINDS = {
@@ -416,12 +418,12 @@ function updResult() {
 $$('[data-retake]').forEach(b => b.onclick = () => { $('#dlgReview').close(); openCamera(cur, [b.dataset.retake], curNew); });
 $('#fReview').addEventListener('submit', async () => {
   const m = $('#rMeasured').value; applyMeas(cur); cur.note = $('#rNote').value;
-  await dbPut('records', cur); toast('บันทึกแล้ว'); renderList();
+  await saveRecord(cur); toast('บันทึกแล้ว'); renderList();
 });
 $('#dlgReview').addEventListener('cancel', () => { if (curNew) { /* ยังไม่บันทึก: ถือว่ายกเลิก */ } });
 $('#rDelete').onclick = async () => {
-  if (!confirm('ลบบันทึกนี้ถาวร?')) return;
-  await dbDel('records', cur.id); $('#dlgReview').close(); renderList();
+  if (!confirm(sync.state.email ? 'ลบบันทึกนี้ถาวร ทั้งในเครื่องและบน cloud?' : 'ลบบันทึกนี้ถาวร?')) return;
+  await dbDel('records', cur.id); sync.removed(cur.id); $('#dlgReview').close(); renderList();
 };
 
 /* ----- ภาพประทับ + แชร์/ส่งออก ----- */
@@ -576,7 +578,7 @@ function initViewer() {
         const hit = ray.intersectObjects([design, scan], true)[0]; if (!hit) { toast('แตะบนผิวโมเดล/สแกน'); return; }
         const r = recsCache.find(x => x.id === id);
         r.model = { ref: inScan(hit.object) ? 'scan' : 'design', pos: hit.point.toArray() };
-        await dbPut('records', r); toast('ปักหมุดแล้ว'); await refreshPins(); $('#pinRec').value = id; renderList();
+        await saveRecord(r); toast('ปักหมุดแล้ว'); await refreshPins(); $('#pinRec').value = id; renderList();
       });
 
       V3 = { resize, refreshPins, loadFile, design, scan, pins, applyStyle,
@@ -615,8 +617,64 @@ $('#scanFile').addEventListener('change', async e => {
   if (await v.loadFile(f, f.name, v.scan, 'สแกน LiDAR')) { await dbPut('models', { id: 'scan', kind: 'scan', name: f.name, blob: f, at: Date.now() }); $('#modelNote').textContent = 'ใช้ “จัดตำแหน่งสแกน” ให้ซ้อนกับแบบ แล้วปักหมุดบันทึกตรวจ'; }
 });
 
+/* ================= ซิงก์ cloud ================= */
+async function saveRecord(rec) { rec.updatedAt = Date.now(); await dbPut('records', rec); sync.push(); }
+async function toDataURL(blob) {   // ย่อรูปให้พอดีเอกสาร Firestore (1600px เพื่อให้ยังอ่านตลับเมตรได้)
+  const bmp = await loadBitmap(blob);
+  const w = bmp.width || bmp.naturalWidth, h = bmp.height || bmp.naturalHeight;
+  let side = Math.min(1600, Math.max(w, h)), q = .75;
+  const cv = document.createElement('canvas');
+  for (;;) {
+    const k = side / Math.max(w, h); cv.width = Math.round(w * k); cv.height = Math.round(h * k);
+    cv.getContext('2d').drawImage(bmp, 0, 0, cv.width, cv.height);
+    const url = cv.toDataURL('image/jpeg', q);
+    if (url.length <= 900000 || side < 500) return url;
+    if (q > .35) q -= .1; else side = Math.round(side * .75);
+  }
+}
+const SDK = 'https://www.gstatic.com/firebasejs/10.14.1/';
+const addScript = src => new Promise((res, rej) => {
+  const s = document.createElement('script'); s.src = src; s.onload = res;
+  s.onerror = () => rej(Object.assign(new Error('โหลด Firebase SDK ไม่ได้'), { code: 'unavailable' }));
+  document.head.appendChild(s);
+});
+const SYNC_LABEL = { off: 'ซิงก์: ยังไม่ตั้งค่า', signedout: 'ซิงก์: ล็อกอิน', busy: 'ซิงก์: กำลังส่ง…', ok: 'ซิงก์: Working', sick: 'ซิงก์: Sick' };
+async function showSync() {
+  const st = sync.state, b = $('#btnSync');
+  b.textContent = SYNC_LABEL[st.status]; b.dataset.s = st.status;
+  $('#syncState').textContent = { off: '⚪ ยังไม่ได้ใส่ Firebase config', signedout: '⚪ ยังไม่ได้ล็อกอิน', busy: '🟡 กำลังซิงก์', ok: '🟢 Working', sick: '🔴 Sick' }[st.status];
+  $('#syncInfo').textContent = `บัญชี: ${st.email || '-'} · ติดต่อ cloud ล่าสุด: ${st.lastOk ? fmtTime(st.lastOk) : 'ยังไม่เคยสำเร็จ'} · บันทึกในเครื่อง: ${(await dbAll('records')).length}`;
+  $('#syncError').textContent = st.error || '';
+  $('#syncLogin').hidden = st.status === 'off' || !!st.email;
+  ['#syncLogout', '#syncAll', '#syncCheck'].forEach(id => $(id).hidden = !st.email);
+}
+const sync = createSync({
+  config: firebaseConfig,
+  loadSdk: async () => { for (const f of ['firebase-app-compat.js', 'firebase-auth-compat.js', 'firebase-firestore-compat.js']) await addScript(SDK + f); return window.firebase; },
+  store: { all: () => dbAll('records'), put: r => dbPut('records', r), del: id => dbDel('records', id) },
+  kv: {
+    get: (k, d) => { try { return JSON.parse(localStorage.getItem('rc-sync-' + k)) ?? d; } catch { return d; } },
+    set: (k, v) => { try { localStorage.setItem('rc-sync-' + k, JSON.stringify(v)); } catch {} },
+  },
+  toDataURL,
+  fromDataURL: async url => (await fetch(url)).blob(),
+  onState: showSync,
+  onData: () => { if (!$('#dlgReview').open) renderList(); },
+});
+$('#btnSync').onclick = () => { showSync(); $('#syncList').innerHTML = ''; $('#dlgSync').showModal(); };
+$('#syncLogin').onclick = () => sync.login();
+$('#syncLogout').onclick = () => sync.logout();
+$('#syncAll').onclick = async () => { const r = await sync.push({ force: true }); toast(r.failed.length ? `ส่งไม่สำเร็จ ${r.failed.length} รายการ` : `ส่งขึ้น cloud แล้ว ${r.sent} รายการ`); };
+$('#syncCheck').onclick = async () => {
+  $('#syncList').textContent = 'กำลังตรวจ…';
+  try { const rows = await sync.compare(); $('#syncList').innerHTML = rows.map(r => `<li><span>${esc(r.label)}</span><b>${r.state}</b></li>`).join('') || '<li>ยังไม่มีบันทึก</li>'; }
+  catch (e) { $('#syncList').textContent = `ตรวจไม่ได้ [${e.code || e.name}] ${e.message}`; }
+};
+addEventListener('online', () => sync.push());
+
 /* ---------- เริ่มต้น ---------- */
 setUnitLabels(); applyKind();
 await renderList();
+showSync(); sync.start();
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
 navigator.storage?.persist?.();   // ขอให้ iOS ไม่ล้างภาพที่เก็บไว้
