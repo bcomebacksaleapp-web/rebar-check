@@ -499,6 +499,13 @@ $$('.tabs button').forEach(b => b.onclick = () => {
 });
 
 let V3 = null, V3p = null;
+const DEFAULT_MODEL = { url: 'models/pile-tkl.glb', name: 'pile-tkl.glb', label: 'โมเดลเริ่มต้น: pile tkl (ฐานราก+เสาเข็ม)' };
+async function loadDefaultModel(loadFile, group) {   // โมเดลที่ฝังมากับแอป ใช้เมื่อยังไม่ได้แนบโมเดลของตัวเอง
+  try {
+    const r = await fetch(DEFAULT_MODEL.url); if (!r.ok) throw new Error(r.status);
+    if (await loadFile(await r.blob(), DEFAULT_MODEL.name, group, 'โมเดลเริ่มต้น')) $('#modelNote').textContent = DEFAULT_MODEL.label + ' · แนบโมเดลของคุณเพื่อแทนที่ได้';
+  } catch (e) { console.warn('default model', e); }
+}
 const vState = { wire: false, xray: false, rot: false, pan: false, scan: true, pin: false, scanOp: .7 };
 function mLoad(p) { const e = $('#mLoad'); e.hidden = p == null || p >= 100; if (p != null) { $('#mLoadTxt').textContent = `Loading ${Math.round(p)}%`; $('#mLoadBar').style.width = p + '%'; } }
 function initViewer() {
@@ -596,8 +603,11 @@ function initViewer() {
         reset: frame };
       applyStyle();
       for (const [id, g, lab] of [['glb', design, 'แบบ 3D'], ['scan', scan, 'สแกน LiDAR']]) {
-        const m = (await dbAll('models')).find(x => x.id === id); if (m) await loadFile(m.blob, m.name, g, lab);
+        const m = (await dbAll('models')).find(x => x.id === id);
+        if (m) await loadFile(m.blob, m.name, g, lab);
+        else if (id === 'glb') await loadDefaultModel(loadFile, g);
       }
+      V3.loadDefault = () => loadDefaultModel(loadFile, design);
       await refreshPins();
       return V3;
     } catch (e) { console.error(e); host.innerHTML = '<p class="empty">โหลดตัวแสดง 3D ไม่ได้ (ต้องออนไลน์ครั้งแรก)</p>'; V3p = null; return null; }
@@ -610,6 +620,10 @@ $('#vtools').addEventListener('click', async e => {
   if (t === 'eye') { v.eye(); return; }
   vState[t] = !vState[t]; b.setAttribute('aria-pressed', vState[t]);
   v.applyStyle();
+});
+$('#modelDefault').addEventListener('click', async () => {
+  const v = await initViewer(); if (!v) return;
+  await dbDel('models', 'glb'); await v.loadDefault();
 });
 $('#pinBtn').addEventListener('click', e => { vState.pin = !vState.pin; e.currentTarget.setAttribute('aria-pressed', vState.pin); if (vState.pin) toast('แตะตำแหน่งบนโมเดล/สแกนเพื่อปักหมุด'); });
 $('#modelFile').addEventListener('change', async e => {
