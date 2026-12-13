@@ -116,6 +116,7 @@
 <!-- ข้อมูลบันทึกใหม่ -->
 <dialog id="dlgInfo" class="sheet">
   <form method="dialog" id="fInfo">
+    <button type="button" class="xbtn" aria-label="ปิด">✕</button>
     <h2>บันทึกใหม่</h2>
     <label>ชนิดโครงสร้าง (เช็กลิสต์ก่อนเทคอนกรีต)
       <select id="iElem"><option value="">— ไม่ระบุ (บันทึกอิสระ) —</option></select>
@@ -182,6 +183,7 @@
 <!-- ตรวจทาน / รายละเอียด -->
 <dialog id="dlgReview" class="sheet tall">
   <form method="dialog" id="fReview">
+    <button type="button" class="xbtn" aria-label="ปิด">✕</button>
     <h2 id="rvTitle"></h2>
     <p id="rvMeta" class="sub"></p>
     <div class="shots">
@@ -208,6 +210,7 @@
 <!-- ตั้งค่า -->
 <dialog id="dlgSettings" class="sheet">
   <form method="dialog" id="fSet">
+    <button type="button" class="xbtn" aria-label="ปิด">✕</button>
     <h2>ตั้งค่า</h2>
     <label>ชื่องาน / โครงการ<input id="sJob"></label>
     <label>ผู้ตรวจ<input id="sInspector"></label>
@@ -226,6 +229,7 @@
 <!-- เกี่ยวกับแอป -->
 <dialog id="dlgAbout" class="sheet">
   <form method="dialog">
+    <button type="button" class="xbtn" aria-label="ปิด">✕</button>
     <h2>เกี่ยวกับแอป</h2>
     <p><b>ตรวจเหล็ก · ความหนา</b><br>เวอร์ชัน <span class="ver"></span></p>
     <p>ถ่ายรูปตรวจงานก่อนเทคอนกรีต: ภาพ 1× เห็นคนงาน ป้าย และขอบเขตการวัด กับภาพซูม 2.6–2.9× อ่านตลับเมตร</p>
@@ -243,6 +247,7 @@
 
 <dialog id="dlgSync" class="sheet">
   <form method="dialog">
+    <button type="button" class="xbtn" aria-label="ปิด">✕</button>
     <h2>ซิงก์ PC ↔ iPhone</h2>
     <p id="syncState" class="syncstate"></p>
     <p id="syncInfo" class="note"></p>

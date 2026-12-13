@@ -388,7 +388,7 @@ $('#fInfo').addEventListener('submit', e => {
 });
 
 /* ----- ตรวจทาน / แก้ไข ----- */
-let cur = null, curNew = false;
+let cur = null, curNew = false, curDirty = false;   // curDirty = แก้ค่า/ถ่ายใหม่แล้วยังไม่บันทึก
 function qcText(step, s) {
   if (!s) return ['ยังไม่มีภาพ', 'bad'];
   const out = []; let cls = 'ok';
@@ -424,8 +424,18 @@ function updResult() {
   const b = $('#rResult'); b.textContent = { pass: 'ผ่าน', fail: 'ไม่ผ่าน', pending: '—' }[j]; b.className = j;
 }
 ['#rMeasured', '#rIn', '#rOut'].forEach(id => $(id).addEventListener('input', updResult));
-$$('[data-retake]').forEach(b => b.onclick = () => { $('#dlgReview').close(); openCamera(cur, [b.dataset.retake], curNew); });
+['#rMeasured', '#rIn', '#rOut', '#rNote'].forEach(id => $(id).addEventListener('input', () => { curDirty = true; }));
+$$('.xbtn').forEach(b => b.onclick = () => {
+  const d = b.closest('dialog');
+  if (d.id === 'dlgReview') {
+    if ((curNew || curDirty) && !confirm(curNew ? 'ปิดโดยไม่บันทึก? รูปที่ถ่ายของรายการนี้จะหายไป' : 'ปิดโดยไม่บันทึกการแก้ไข?')) return;
+    curDirty = false;
+  }
+  d.close();
+});
+$$('[data-retake]').forEach(b => b.onclick = () => { curDirty = true; $('#dlgReview').close(); openCamera(cur, [b.dataset.retake], curNew); });
 $('#fReview').addEventListener('submit', async () => {
+  curDirty = false;
   const m = $('#rMeasured').value; applyMeas(cur); cur.note = $('#rNote').value;
   await saveRecord(cur); await renderList();
   const piece = cur.element && ELEMENTS[cur.element] ? checkMember(await dbAll('records'), cur.element, memberOf(cur)) : null;
@@ -481,7 +491,7 @@ $('#btnReport').onclick = async () => {
 };
 
 /* ----- ตั้งค่า ----- */
-const APP_VERSION = 'v20';   // ต้องตรงกับชื่อ cache ใน sw.js
+const APP_VERSION = 'v21';   // ต้องตรงกับชื่อ cache ใน sw.js
 $$('.ver').forEach(e => e.textContent = APP_VERSION);
 $('#btnAbout').onclick = () => { $('#dlgSettings').close(); $('#dlgAbout').showModal(); };
 $('#btnSettings').onclick = () => {
