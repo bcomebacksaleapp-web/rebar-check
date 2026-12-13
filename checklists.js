@@ -15,6 +15,13 @@ export const ELEMENTS = {
     { id: 'dowel',  t: 'เหล็กเสียบเสา ตำแหน่งและความยาวทาบ', kind: null, shots: 'both' },
     { id: 'clean',  t: 'ก้นหลุมสะอาด ไม่มีน้ำขัง/ดินร่วง + คอนกรีตหยาบ', kind: null, shots: 'wide' },
   ]},
+  pile: { label: 'เสาเข็ม', items: [
+    { id: 'id',         t: 'ป้ายรหัสเสาเข็ม + ภาพรวมตำแหน่ง', kind: null, shots: 'wide' },
+    { id: 'pile_head',  t: 'หัวเสาเข็ม: สภาพหลังสกัดหัว + ระดับตัดหัวเสาเข็ม (cut-off)', kind: null, shots: 'both' },
+    { id: 'pile_dowel', t: 'เหล็ก Dowel หัวเสาเข็ม: จำนวน ขนาด ตำแหน่งในหน้าตัดเสาเข็ม', kind: null, shots: 'both' },
+    { id: 'pile_dsp',   t: 'เหล็ก Dowel หัวเสาเข็ม: ระยะห่างระหว่างเหล็ก', kind: 'rebar', shots: 'both' },
+    { id: 'pile_dlen',  t: 'เหล็ก Dowel หัวเสาเข็ม: ความยาวฝังเข้าฐานราก/ความยาวทาบ', kind: 'dowel', shots: 'both' },
+  ]},
   column: { label: 'เสา', items: [
     { id: 'id',     t: 'ป้ายตำแหน่ง/ชิ้นงาน + ภาพรวมเสา', kind: null, shots: 'wide' },
     { id: 'main',   t: 'เหล็กแกน จำนวน/ขนาด', kind: null, shots: 'both' },

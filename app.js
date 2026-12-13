@@ -7,6 +7,7 @@ const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 import { ELEMENTS } from './checklists.js';
+import { detectPiles } from './piles.js';
 import { firebaseConfig } from './firebase-config.js';
 import { createSync } from './sync.js';
 const QS = new URLSearchParams(location.search);
@@ -546,7 +547,12 @@ function initViewer() {
       };
       const loadFile = (blob, name, group, label) => new Promise(res => {
         const url = URL.createObjectURL(blob), ext = name.split('.').pop().toLowerCase(); mLoad(0);
-        const done = obj => { group.clear(); group.add(obj); applyStyle(); frame(); mLoad(100); URL.revokeObjectURL(url); V3 && V3.refreshPins(); res(true); };
+        const done = obj => {
+          group.clear(); group.add(obj);
+          if (group === design) { pileList = name === DEFAULT_MODEL.name ? detectPiles(THREE, design) : []; pileSel = ''; drawPiles(); }
+          if (group === scan) $('#scanDel').hidden = false;
+          applyStyle(); frame(); mLoad(100); URL.revokeObjectURL(url); V3 && V3.refreshPins(); res(true);
+        };
         const fail = () => { mLoad(100); URL.revokeObjectURL(url); toast(`อ่าน${label}ไม่ได้`); res(false); };
         const prog = e => e.total && mLoad(e.loaded / e.total * 100);
         if (ext === 'ply') new PLYLoader().load(url, g => {
@@ -577,7 +583,47 @@ function initViewer() {
         const sel = $('#pinRec'), keep = sel.value;
         sel.innerHTML = '<option value="">— เลือกบันทึกที่จะปักหมุด —</option>' + [...recsCache].sort((a, b) => b.createdAt - a.createdAt).map(r => `<option value="${r.id}">${r.model && r.model.pos ? '📍 ' : ''}${esc(r.label)}</option>`).join('');
         sel.value = keep;
+        drawPiles();
       };
+      /* เสาเข็มในโมเดล <-> รหัสชิ้นงานในเช็กลิสต์ */
+      const piles = new THREE.Group(); scene.add(piles);
+      let pileList = [], pileSel = '';
+      const COL = { none: '#64748b', miss: '#e8710a', fail: '#d33', wait: '#c99700', ok: '#1f9d55' };
+      const label = (text, color) => {
+        const c = document.createElement('canvas'); c.width = 128; c.height = 56; const x = c.getContext('2d');
+        x.fillStyle = color; x.fillRect(0, 0, 128, 56); x.fillStyle = '#fff'; x.font = 'bold 32px sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(text, 64, 30);
+        const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), depthTest: false }));
+        s.scale.set(.8, .35, 1); s.renderOrder = 8; return s;
+      };
+      const state = code => {
+        const m = checkMember(recsCache, 'pile', code);
+        if (!m.hasRecords) return { key: 'none', text: 'ยังไม่ได้ถ่าย' };
+        if (m.failed) return { key: 'fail', text: `ไม่ผ่าน ${m.failed} รายการ` };
+        if (m.missing) return { key: 'miss', text: `ขาดรูป ${m.missing}/${m.items.length} รายการ` };
+        if (m.waiting) return { key: 'wait', text: `รอกรอกค่าวัด ${m.waiting} รายการ` };
+        return { key: 'ok', text: 'รูปครบ ผ่าน' };
+      };
+      const drawPiles = () => {
+        piles.traverse(o => { o.material?.map?.dispose(); o.material?.dispose(); o.geometry?.dispose(); }); piles.clear();
+        pileList.forEach(p => {
+          const st = state(p.code), h = p.size;
+          const hit = new THREE.Mesh(new THREE.BoxGeometry(Math.max(h.x, .7), h.y, Math.max(h.z, .7)), new THREE.MeshBasicMaterial({ visible: false }));
+          hit.position.copy(p.c); hit.userData.pile = p.code; piles.add(hit);
+          if (st.key !== 'none' || pileSel === p.code) {
+            const b = new THREE.Mesh(new THREE.BoxGeometry(h.x * 1.25, h.y, h.z * 1.25), new THREE.MeshBasicMaterial({ color: pileSel === p.code ? '#38bdf8' : COL[st.key], transparent: true, opacity: .85 }));
+            b.position.copy(p.c); piles.add(b);
+          }
+          const l = label(p.code, pileSel === p.code ? '#0284c7' : COL[st.key]); l.position.set(p.c.x, p.box.min.y - .25, p.c.z); l.userData.pile = p.code; piles.add(l);
+        });
+        $('#pilebar').hidden = !pileList.length;
+        const sel = $('#pileSel');
+        sel.innerHTML = `<option value="">— เลือกเสาเข็ม (${pileList.length} ต้น) —</option>` + pileList.map(p => `<option value="${p.code}">${p.code} · ${state(p.code).text}</option>`).join('');
+        sel.value = pileSel;
+        $('#pileInfo').textContent = pileSel ? `เสาเข็ม ${pileSel} — ${state(pileSel).text}` : 'แตะเสาเข็มหรือป้ายรหัสบนโมเดล';
+        $('#pileOpen').disabled = !pileSel;
+      };
+      const pickPile = code => { pileSel = pileList.some(p => p.code === code) ? code : ''; drawPiles(); };
+
       const inScan = o => { while (o) { if (o === scan) return true; o = o.parent; } return false; };
       const ray = new THREE.Raycaster(); let down = null;
       renderer.domElement.addEventListener('pointerdown', e => { down = [e.clientX, e.clientY]; });
@@ -588,7 +634,9 @@ function initViewer() {
         ray.params.Points.threshold = size * .01;
         if (!vState.pin) {
           const h = ray.intersectObjects(pins.children)[0];
-          if (h) { const r = h.object.userData.rec; toast(`${r.label} — ${{ pass: 'ผ่าน', fail: 'ไม่ผ่าน', pending: 'รอวัด' }[judge(r)]}${hasMeas(r) ? ' · วัดได้ ' + measText(r) : ''}`, 3500); }
+          if (h) { const r = h.object.userData.rec; toast(`${r.label} — ${{ pass: 'ผ่าน', fail: 'ไม่ผ่าน', pending: 'รอวัด' }[judge(r)]}${hasMeas(r) ? ' · วัดได้ ' + measText(r) : ''}`, 3500); return; }
+          const p = ray.intersectObjects(piles.children).find(x => x.object.userData.pile);
+          if (p) pickPile(p.object.userData.pile);
           return;
         }
         const id = $('#pinRec').value; if (!id) { toast('เลือกบันทึกที่จะปักหมุดก่อน'); return; }
@@ -598,7 +646,11 @@ function initViewer() {
         await saveRecord(r); toast('ปักหมุดแล้ว'); await refreshPins(); $('#pinRec').value = id; renderList();
       });
 
-      V3 = { resize, refreshPins, loadFile, design, scan, pins, applyStyle,
+      const clearScan = () => {
+        scan.traverse(o => { o.geometry?.dispose(); (Array.isArray(o.material) ? o.material : o.material ? [o.material] : []).forEach(m => { m.map?.dispose(); m.dispose(); }); });
+        scan.clear(); $('#scanDel').hidden = true; frame();
+      };
+      V3 = { clearScan, resize, refreshPins, loadFile, design, scan, pins, applyStyle, pickPile, pileCodes: () => pileList.map(p => p.code), selected: () => pileSel,
         eye() { const t = center.clone(); t.y = 1.6; ctl.target.copy(t); camera.position.set(center.x, 1.6, center.z + size * .35); },
         reset: frame };
       applyStyle();
@@ -620,6 +672,21 @@ $('#vtools').addEventListener('click', async e => {
   if (t === 'eye') { v.eye(); return; }
   vState[t] = !vState[t]; b.setAttribute('aria-pressed', vState[t]);
   v.applyStyle();
+});
+$('#pileSel').addEventListener('change', e => V3 && V3.pickPile(e.target.value));
+$('#pileOpen').addEventListener('click', () => {
+  const code = V3 && V3.selected(); if (!code) return;
+  addMembers('pile', [code]); openCards.add('pile|' + code);
+  $('.tabs button[data-v=check]').click();
+  setTimeout(() => $(`#checkList details[data-key="pile|${code}"]`)?.scrollIntoView({ block: 'start' }), 150);
+});
+$('#pileAll').addEventListener('click', async () => {
+  if (!V3) return; const added = addMembers('pile', V3.pileCodes());
+  await renderCheck(); toast(added ? `เพิ่มเสาเข็ม ${added} ต้นเข้าเช็กลิสต์แล้ว` : 'เสาเข็มทุกต้นอยู่ในเช็กลิสต์แล้ว', 3000);
+});
+$('#scanDel').addEventListener('click', async () => {
+  if (!V3 || !confirm('ลบไฟล์สแกน LiDAR ออกจากโมเดล 3D?\n(ไฟล์ต้นฉบับในเครื่องไม่ถูกลบ แนบใหม่ได้)')) return;
+  await dbDel('models', 'scan'); V3.clearScan(); toast('ลบสแกน LiDAR แล้ว');
 });
 $('#modelDefault').addEventListener('click', async () => {
   const v = await initViewer(); if (!v) return;
@@ -652,6 +719,11 @@ const openCards = new Set();
 const manualMembers = () => { try { return JSON.parse(localStorage.getItem('rc-members')) || []; } catch { return []; } };
 const saveMembers = m => { try { localStorage.setItem('rc-members', JSON.stringify(m)); } catch {} };
 
+function addMembers(element, codes) {
+  const m = manualMembers(), add = codes.filter(code => !m.some(x => x.element === element && x.code === code)).map(code => ({ element, code }));
+  if (add.length) saveMembers([...m, ...add]);
+  return add.length;
+}
 function checkMember(recs, element, code) {
   const mine = recs.filter(r => r.element === element && memberOf(r) === code).sort((a, b) => b.createdAt - a.createdAt);
   const items = ELEMENTS[element].items.map(it => ({ it, rec: mine.find(r => r.checkId === it.id && hasPhotos(r)) }));

@@ -87,6 +87,12 @@
       <select id="pinRec"><option value="">— เลือกบันทึกที่จะปักหมุด —</option></select>
       <button id="pinBtn" class="ghost" aria-pressed="false">📍 ปักหมุด</button>
     </div>
+    <button id="scanDel" class="ghost" type="button" hidden>🗑 ลบสแกน LiDAR ออกจากโมเดล</button>
+    <div id="pilebar" hidden>
+      <div class="pinbar"><select id="pileSel"></select><button id="pileOpen" class="ghost" type="button" disabled>เช็กลิสต์ต้นนี้</button></div>
+      <p id="pileInfo" class="note"></p>
+      <button id="pileAll" class="link" type="button">เพิ่มเสาเข็มทุกต้นเข้าเช็กลิสต์</button>
+    </div>
     <p id="modelNote" class="note"></p>
     <button id="modelDefault" class="link" type="button">ใช้โมเดลเริ่มต้น (pile tkl) แทนโมเดลที่แนบไว้</button>
     <div class="road">
