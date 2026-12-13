@@ -218,7 +218,26 @@
     <p class="note">ค่านี้ขึ้นกับแสงและพื้นผิว — ถ่ายตลับเมตรที่คมแล้วดูตัวเลขบนแถบวัด ตั้งเกณฑ์ให้ต่ำกว่านั้นเล็กน้อย</p>
     <label class="check"><input id="sGate" type="checkbox"> ล็อกชัตเตอร์เมื่อภาพตลับเมตรไม่คม</label>
     <label class="check"><input id="sStamp" type="checkbox"> ประทับข้อมูลลงภาพที่แชร์</label>
+    <button type="button" class="link" id="btnAbout">ℹ️ เกี่ยวกับแอป · <span class="ver"></span></button>
     <div class="btns"><button type="submit" class="primary">เสร็จ</button></div>
+  </form>
+</dialog>
+
+<!-- เกี่ยวกับแอป -->
+<dialog id="dlgAbout" class="sheet">
+  <form method="dialog">
+    <h2>เกี่ยวกับแอป</h2>
+    <p><b>ตรวจเหล็ก · ความหนา</b><br>เวอร์ชัน <span class="ver"></span></p>
+    <p>ถ่ายรูปตรวจงานก่อนเทคอนกรีต: ภาพ 1× เห็นคนงาน ป้าย และขอบเขตการวัด กับภาพซูม 2.6–2.9× อ่านตลับเมตร</p>
+    <ul>
+      <li>บันทึกค่าวัด เทียบค่าออกแบบ บอกผ่าน/ไม่ผ่าน</li>
+      <li>เช็กลิสต์รูปที่ต้องมีของแต่ละโครงสร้าง</li>
+      <li>โมเดล 3D เสาเข็ม และสแกน LiDAR</li>
+      <li>ซิงก์ PC ↔ iPhone ผ่าน Firebase</li>
+    </ul>
+    <p class="note">เช็กลิสต์และค่าเผื่อเป็นร่างตั้งต้น ให้วิศวกรโครงการทวนกับแบบและข้อกำหนดก่อนใช้ · “รูปครบ” ไม่ใช่การอนุมัติเทคอนกรีต</p>
+    <p class="note">ข้อมูลเก็บในเครื่อง และใน Firebase ของคุณเมื่อเปิดซิงก์</p>
+    <div class="btns"><button type="submit" class="ghost">ปิด</button></div>
   </form>
 </dialog>
 

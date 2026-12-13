@@ -481,6 +481,9 @@ $('#btnReport').onclick = async () => {
 };
 
 /* ----- ตั้งค่า ----- */
+const APP_VERSION = 'v20';   // ต้องตรงกับชื่อ cache ใน sw.js
+$$('.ver').forEach(e => e.textContent = APP_VERSION);
+$('#btnAbout').onclick = () => { $('#dlgSettings').close(); $('#dlgAbout').showModal(); };
 $('#btnSettings').onclick = () => {
   $('#sJob').value = S.job; $('#sInspector').value = S.inspector; $('#sSharp').value = S.sharpMin; $('#sSharpOut').textContent = S.sharpMin;
   $('#sUnit').value = S.unit; $('#sGate').checked = S.gate; $('#sStamp').checked = S.stamp; $('#dlgSettings').showModal();
