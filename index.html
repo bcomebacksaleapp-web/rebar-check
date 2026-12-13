@@ -281,6 +281,24 @@
 <div id="toast" hidden></div>
 <div id="print" hidden></div>
 
+<script>
+// ถ้าแอปเริ่มไม่สำเร็จ ให้บอกผู้ใช้แทนการค้างเงียบ (ข้อมูลใน IndexedDB ไม่ถูกแตะ)
+(function () {
+  var shown = false;
+  function fail(msg) {
+    if (window.appReady || shown) return; shown = true;
+    var d = document.createElement('div');
+    d.style.cssText = 'position:fixed;left:12px;right:12px;top:calc(env(safe-area-inset-top) + 12px);z-index:999;background:#b42318;color:#fff;padding:14px;border-radius:12px;font-size:14px';
+    d.innerHTML = '<b>แอปโหลดไม่สำเร็จ</b><br>ข้อมูลยังอยู่ในเครื่อง — ห้ามลบแอปหรือล้างข้อมูลเว็บไซต์<br><small></small><br><button type="button" style="margin-top:8px;padding:10px 16px;border:0;border-radius:8px;font-weight:700">โหลดใหม่</button>';
+    d.querySelector('small').textContent = msg;
+    d.querySelector('button').onclick = function () { location.reload(); };
+    document.body.appendChild(d);
+  }
+  addEventListener('error', function (e) { fail(e.message || 'โหลดไฟล์ไม่ได้'); }, true);
+  addEventListener('unhandledrejection', function (e) { fail(String(e.reason)); });
+  setTimeout(function () { fail('ใช้เวลานานเกินไป'); }, 15000);
+})();
+</script>
 <script type="module" src="app.js"></script>
 </body>
 </html>

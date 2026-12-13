@@ -491,7 +491,7 @@ $('#btnReport').onclick = async () => {
 };
 
 /* ----- ตั้งค่า ----- */
-const APP_VERSION = 'v21';   // ต้องตรงกับชื่อ cache ใน sw.js
+const APP_VERSION = 'v22';   // ต้องตรงกับชื่อ cache ใน sw.js
 $$('.ver').forEach(e => e.textContent = APP_VERSION);
 $('#btnAbout').onclick = () => { $('#dlgSettings').close(); $('#dlgAbout').showModal(); };
 $('#btnSettings').onclick = () => {
@@ -885,6 +885,7 @@ addEventListener('online', () => sync.push());
 /* ---------- เริ่มต้น ---------- */
 setUnitLabels(); applyKind();
 await renderList();
+window.appReady = true;
 showSync(); sync.start();
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
 navigator.storage?.persist?.();   // ขอให้ iOS ไม่ล้างภาพที่เก็บไว้
