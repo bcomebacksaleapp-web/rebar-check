@@ -491,7 +491,8 @@ $('#btnReport').onclick = async () => {
 };
 
 /* ----- ตั้งค่า ----- */
-const APP_VERSION = 'v22';   // ต้องตรงกับชื่อ cache ใน sw.js
+const APP_VERSION = 'v23';
+$('#vtools [data-t=labels]').setAttribute('aria-pressed', localStorage.getItem('rc-labels') !== '0');   // ต้องตรงกับชื่อ cache ใน sw.js
 $$('.ver').forEach(e => e.textContent = APP_VERSION);
 $('#btnAbout').onclick = () => { $('#dlgSettings').close(); $('#dlgAbout').showModal(); };
 $('#btnSettings').onclick = () => {
@@ -520,7 +521,7 @@ async function loadDefaultModel(loadFile, group) {   // โมเดลที่
     if (await loadFile(await r.blob(), DEFAULT_MODEL.name, group, 'โมเดลเริ่มต้น')) $('#modelNote').textContent = DEFAULT_MODEL.label + ' · แนบโมเดลของคุณเพื่อแทนที่ได้';
   } catch (e) { console.warn('default model', e); }
 }
-const vState = { wire: false, xray: false, rot: false, pan: false, scan: true, pin: false, scanOp: .7 };
+const vState = { labels: localStorage.getItem('rc-labels') !== '0', wire: false, xray: false, rot: false, pan: false, scan: true, pin: false, scanOp: .7 };
 function mLoad(p) { const e = $('#mLoad'); e.hidden = p == null || p >= 100; if (p != null) { $('#mLoadTxt').textContent = `Loading ${Math.round(p)}%`; $('#mLoadBar').style.width = p + '%'; } }
 function initViewer() {
   if (V3) { V3.resize(); V3.refreshPins(); return Promise.resolve(V3); }
@@ -626,6 +627,7 @@ function initViewer() {
             const b = new THREE.Mesh(new THREE.BoxGeometry(h.x * 1.25, h.y, h.z * 1.25), new THREE.MeshBasicMaterial({ color: pileSel === p.code ? '#38bdf8' : COL[st.key], transparent: true, opacity: .85 }));
             b.position.copy(p.c); piles.add(b);
           }
+          if (!vState.labels) return;
           const l = label(p.code, pileSel === p.code ? '#0284c7' : COL[st.key]); l.position.set(p.c.x, p.box.min.y - .25, p.c.z); l.userData.pile = p.code; piles.add(l);
         });
         $('#pilebar').hidden = !pileList.length;
@@ -663,7 +665,7 @@ function initViewer() {
         scan.traverse(o => { o.geometry?.dispose(); (Array.isArray(o.material) ? o.material : o.material ? [o.material] : []).forEach(m => { m.map?.dispose(); m.dispose(); }); });
         scan.clear(); $('#scanDel').hidden = true; frame();
       };
-      V3 = { clearScan, resize, refreshPins, loadFile, design, scan, pins, applyStyle, pickPile, pileCodes: () => pileList.map(p => p.code), selected: () => pileSel,
+      V3 = { drawPiles, clearScan, resize, refreshPins, loadFile, design, scan, pins, applyStyle, pickPile, pileCodes: () => pileList.map(p => p.code), selected: () => pileSel,
         eye() { const t = center.clone(); t.y = 1.6; ctl.target.copy(t); camera.position.set(center.x, 1.6, center.z + size * .35); },
         reset: frame };
       applyStyle();
@@ -684,6 +686,7 @@ $('#vtools').addEventListener('click', async e => {
   if (t === 'reset') { v.reset(); return; }
   if (t === 'eye') { v.eye(); return; }
   vState[t] = !vState[t]; b.setAttribute('aria-pressed', vState[t]);
+  if (t === 'labels') { localStorage.setItem('rc-labels', vState.labels ? '1' : '0'); v.drawPiles(); return; }
   v.applyStyle();
 });
 $('#pileSel').addEventListener('change', e => V3 && V3.pickPile(e.target.value));
